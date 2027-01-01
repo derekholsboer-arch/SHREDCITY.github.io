@@ -5601,7 +5601,7 @@ async function topMini(force){if(!TOP.url)return;try{await topLoad(force);topDra
 async function topSend(name,score){try{const q=await fetch(TOP.url+'/scores/'+encodeURIComponent(name.toLowerCase()),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{name:{stringValue:name},score:{integerValue:String(Math.round(score))}}})});
     if(q.status===403)return(await fetch(TOP.url+'/scores/'+encodeURIComponent(name.toLowerCase()))).ok?'taken':'fail';if(!q.ok)return'fail'; // refused: name in use, or the database rules are not set yet
     TOP.name=name;TOP.sent=score;try{localStorage.setItem('shredcity.name',name);localStorage.setItem('shredcity.sent',score)}catch(e){}return'ok'}catch(e){return'fail'}}
-function topForm(){const b=SCORE.best,open=b>TOP.sent;$('topForm').hidden=!b||!open;$('topLab').textContent=`Your high score is ${b.toLocaleString('en-US')}. Put it online as:`;return open}
+function topForm(){const b=SCORE.best,open=b>TOP.sent;$('topForm').hidden=!b||!open;$('topClose').textContent=b&&open?'Not now':'Close';$('topLab').textContent=`Your high score: ${b.toLocaleString('en-US')}. What's your name for the list?`;return open}
 async function topOpen(){if(!TOP.url)return;RIDE.keys={};DBL.keys={};opClose();$('topGo').hidden=true;$('topDlg').hidden=false;$('topMsg').textContent='Loading…';$('topName').value=TOP.name;const f=topForm()&&SCORE.best>0;(f?$('topName'):$('topClose')).focus({preventScroll:true});
   try{await topLoad(true);topDraw($('topList'),10);$('topMsg').textContent=TOP.list.length?(SCORE.best?'':'Ride and score points to get on the list.'):'Nobody is on the list yet. Be the first!'}catch(e){topDraw($('topList'),10);$('topMsg').textContent='The top list cannot be reached right now. You can still ride.'}}
 function topClose(){$('topDlg').hidden=true;(($('start').hidden)?$('scene'):$('sRide')).focus({preventScroll:true})}
@@ -5610,10 +5610,11 @@ $('topForm').onsubmit=async e=>{e.preventDefault();if(TOP.busy)return;const n=to
   if(q==='ok'){topForm();try{await topLoad(true)}catch(x){}topDraw($('topList'),10);topMini();const i=(TOP.list||[]).findIndex(p=>p.name.toLowerCase()===n.toLowerCase());$('topMsg').textContent=i>=0?`You are number ${i+1}!`:'Posted! Score higher to get into the top 10.'}
   else $('topMsg').textContent=q==='taken'?'That nickname already has a higher score. Pick another one.':'That did not work. Check your connection and try again.'};
 $('topClose').onclick=topClose;$('sTop').onclick=$('rTop').onclick=$('topGo').onclick=topOpen;
-// after a run with a new high score: known players are posted by themselves, others get a button (never a pop-up in the middle of riding)
+// after a run with a new high score: known players are posted by themselves, others are asked for a nickname once back at the start (in a double, where the other one keeps riding, with a button)
 async function topTick(){if(!TOP.url||TOP.busy||!RIDE.on||RIDE.rp||TUT.on)return;const b=SCORE.best,live=SCORE.run>0&&SCORE.run===b;$('topGo').hidden=$('topGo').hidden||live||performance.now()>TOP.until||!$('start').hidden;if(live||b<=TOP.sent)return;
   if(TOP.name){if(performance.now()<TOP.fail)return;TOP.busy=true;const q=await topSend(TOP.name,b);TOP.busy=false;if(q==='ok'){say(`High score ${b.toLocaleString('en-US')} is online as ${TOP.name}`);topMini(true)}else if(q==='taken'){TOP.name='';TOP.asked=0}else TOP.fail=performance.now()+60000}
-  else if(b!==TOP.asked&&$('topDlg').hidden&&$('start').hidden){TOP.asked=b;TOP.until=performance.now()+15000;$('topGo').textContent=`High score ${b.toLocaleString('en-US')}! Put it online`;$('topGo').hidden=false}}
+  else if(TOP.list&&b!==TOP.asked&&$('topDlg').hidden&&$('start').hidden){if(!DBL.on){if(RIDE.tr.phase!=='ready'||RIDE.s.crash||!$('clipDlg').hidden||!$('opDlg').hidden||!$('chMenu').hidden)return;TOP.asked=b;topOpen();return} // alone: ask for the name as soon as the rider is back at the start
+    TOP.asked=b;TOP.until=performance.now()+15000;$('topGo').textContent=`High score ${b.toLocaleString('en-US')}! Put it online`;$('topGo').hidden=false}}
 if(TOP.url){$('sTop').hidden=$('rTop').hidden=false;setInterval(topTick,1000);topMini()}
 $('tutSkip').onclick=back(tutStop);$('tutMarkt').onclick=back(tutStop);$('tutNext').onclick=back(()=>tutGo(TUT.step+1));$('rTut').onclick=back(()=>TUT.on?tutStop():tutStart());
 new MutationObserver(touchLabels).observe(document.querySelector('.play'),{childList:true,characterData:true,subtree:true});
@@ -5811,6 +5812,8 @@ $('sCourse').onclick=courseNext;$('rCourse').onclick=back(courseNext);courseUI()
 window.addEventListener('keydown',e=>{if(e.code==='KeyY'&&!DBL.on&&!e.repeat&&!typing(e)&&RIDE.on&&!TUT.on){courseNext();e.preventDefault()}});
 init3d();fill();read();run();setMode('ride');requestAnimationFrame(frame);courseLoad();
 for(const id in UNLOCK)if(UNLOCK[id].pts&&SCORE.best>=UNLOCK[id].pts)unlock(id,false);$('rChar').textContent='Character: '+({rider:'rider',zeb:'Zeb Powell',mel:'Melissa Peperkamp',jelle:'Snelle Jelle',skier:'Skier'})[CHAR.id]+' (K)';compBtn();startOpen();
+// phones only: no start menu and no tutorial first, straight to the course (both stay under More). Without the tap on Ride, the first tap anywhere starts the sound
+if(PHONE){TUTDONE=true;startClose('ride');const snd=()=>{if(MUS.ctx&&MUS.ctx.state!=='running')MUS.ctx.resume();sndUnlock()};for(const n of['touchend','click'])window.addEventListener(n,snd,{capture:true,passive:true})}
 }
 </script>
 </body>
